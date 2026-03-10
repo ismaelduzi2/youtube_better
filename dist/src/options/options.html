@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Better — Configurações</title>
+    <script type="module" crossorigin src="/options.js"></script>
+    <link rel="modulepreload" crossorigin href="/chunks/modulepreload-polyfill-DaKOjhqt.js">
+    <link rel="modulepreload" crossorigin href="/chunks/storage-DTE5mv21.js">
+    <link rel="stylesheet" crossorigin href="/options.css">
+  </head>
+  <body>
+    <div class="layout">
+      <!-- Sidebar -->
+      <nav class="sidebar">
+        <div class="sidebar-brand">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" class="brand-icon" aria-hidden="true">
+            <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.28 6.28 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.22 8.22 0 004.95 1.64V6.89a4.85 4.85 0 01-1.18-.2z" fill="currentColor"/>
+          </svg>
+          <span>YouTube Better</span>
+        </div>
+        <ul class="nav-list">
+          <li><a href="#videos" class="nav-link active" data-section="videos">Meus vídeos</a></li>
+          <li><a href="#data" class="nav-link" data-section="data">Dados</a></li>
+        </ul>
+      </nav>
+
+      <!-- Main content -->
+      <main class="main">
+        <!-- ── Seção: Meus Vídeos ──────────────────────── -->
+        <section id="section-videos" class="section active">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title">Meus Vídeos</h1>
+              <p class="section-desc">
+                Vídeos que você salvou para assistir. Você também pode adicioná-los diretamente clicando em
+                <strong>+ Salvar vídeo</strong> enquanto assiste no YouTube.
+              </p>
+            </div>
+          </div>
+
+          <div class="add-video-card">
+            <h2 class="card-title">Adicionar por URL</h2>
+            <div class="input-row">
+              <input
+                type="url"
+                id="video-url-input"
+                class="text-input"
+                placeholder="https://www.youtube.com/watch?v=..."
+                autocomplete="off"
+              />
+              <button id="btn-add-video" class="btn btn-primary">Adicionar</button>
+            </div>
+            <p class="input-hint">Cole a URL completa do vídeo do YouTube.</p>
+            <div id="add-video-status" class="status-msg hidden"></div>
+          </div>
+
+          <div id="videos-list-container">
+            <div id="videos-empty" class="empty-state hidden">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.25;margin-bottom:12px">
+                <rect x="2" y="3" width="20" height="14" rx="2"/>
+                <path d="M8 21h8M12 17v4"/>
+                <path d="M10 10l5-3-5-3v6z" fill="currentColor" stroke="none"/>
+              </svg>
+              <p>Nenhum vídeo salvo ainda.</p>
+              <p class="empty-hint">Abra um vídeo no YouTube e clique em <strong>+ Salvar vídeo</strong>.</p>
+            </div>
+            <div id="videos-list" class="videos-list"></div>
+          </div>
+        </section>
+
+        <!-- ── Seção: Dados ───────────────────────────── -->
+        <section id="section-data" class="section">
+          <div class="section-header">
+            <div>
+              <h1 class="section-title">Importar / Exportar</h1>
+              <p class="section-desc">Faça backup dos seus vídeos salvos ou transfira para outro dispositivo.</p>
+            </div>
+          </div>
+
+          <div class="data-cards">
+            <div class="add-video-card">
+              <h2 class="card-title">Exportar configurações</h2>
+              <p class="card-desc">Baixa um arquivo JSON com todos seus vídeos salvos e preferências.</p>
+              <button id="btn-export" class="btn btn-primary">Exportar JSON</button>
+            </div>
+
+            <div class="add-video-card">
+              <h2 class="card-title">Importar configurações</h2>
+              <p class="card-desc">Selecione um arquivo JSON exportado anteriormente. <strong>Atenção: isso substituirá todos os dados atuais.</strong></p>
+              <div class="input-row">
+                <label class="file-input-label" for="import-file-input">
+                  Selecionar arquivo...
+                </label>
+                <input type="file" id="import-file-input" accept=".json" class="file-input" />
+              </div>
+              <div id="import-status" class="status-msg hidden"></div>
+            </div>
+
+            <div class="add-video-card danger-zone">
+              <h2 class="card-title danger-title">Zona de perigo</h2>
+              <p class="card-desc">Remove todos os vídeos salvos e configurações. Esta ação não pode ser desfeita.</p>
+              <button id="btn-clear-all" class="btn btn-danger">Apagar tudo</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "youtube-better",
+  "version": "0.1.0",
+  "description": "YouTube sem distrações - controle total sobre o que você assiste",
+  "private": true,
+  "scripts": {
+    "dev": "vite build --config vite.content.config.ts --watch & vite build --watch",
+    "build": "vite build && vite build --config vite.content.config.ts",
+    "type-check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.322",
+    "typescript": "^5.7.3",
+    "vite": "^5.4.21"
+  }
+}

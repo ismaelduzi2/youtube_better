@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube Better</title>
+    <script type="module" crossorigin src="popup.js"></script>
+    <link rel="modulepreload" crossorigin href="chunks/modulepreload-polyfill-DaKOjhqt.js">
+    <link rel="modulepreload" crossorigin href="chunks/storage-DTE5mv21.js">
+    <link rel="stylesheet" crossorigin href="popup.css">
+  </head>
+  <body>
+    <div class="popup">
+      <header class="popup-header">
+        <div class="popup-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" class="logo-icon">
+            <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.28 6.28 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.22 8.22 0 004.95 1.64V6.89a4.85 4.85 0 01-1.18-.2z" fill="currentColor"/>
+          </svg>
+          <span class="popup-title">YouTube Better</span>
+        </div>
+        <a href="#" id="btn-settings" class="settings-link" title="Configurações">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/>
+          </svg>
+        </a>
+      </header>
+
+      <main class="popup-body">
+        <section class="toggle-section">
+          <h3 class="section-title">Homepage</h3>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Esconder recomendações</span>
+              <span class="toggle-desc">Remove o feed de vídeos sugeridos</span>
+            </span>
+            <input type="checkbox" id="toggle-hideHomeFeed" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Mostrar meus canais</span>
+              <span class="toggle-desc">Exibe o dashboard com seus canais curados</span>
+            </span>
+            <input type="checkbox" id="toggle-showDashboard" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+        </section>
+
+        <section class="toggle-section">
+          <h3 class="section-title">Página de vídeo</h3>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Esconder sugestões laterais</span>
+              <span class="toggle-desc">Remove a sidebar de vídeos relacionados</span>
+            </span>
+            <input type="checkbox" id="toggle-hideSidebar" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Esconder end-screen</span>
+              <span class="toggle-desc">Remove os cards no final do vídeo</span>
+            </span>
+            <input type="checkbox" id="toggle-hideEndScreen" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Desativar autoplay</span>
+              <span class="toggle-desc">Não avança para o próximo vídeo</span>
+            </span>
+            <input type="checkbox" id="toggle-disableAutoplay" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Esconder comentários</span>
+              <span class="toggle-desc">Oculta a seção de comentários</span>
+            </span>
+            <input type="checkbox" id="toggle-hideComments" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+        </section>
+
+        <section class="toggle-section">
+          <h3 class="section-title">Shorts</h3>
+          <label class="toggle-row">
+            <span class="toggle-label">
+              <span class="toggle-name">Bloquear Shorts</span>
+              <span class="toggle-desc">Remove Shorts e redireciona para versão normal</span>
+            </span>
+            <input type="checkbox" id="toggle-blockShorts" class="toggle-input" />
+            <span class="toggle-switch"></span>
+          </label>
+        </section>
+      </main>
+
+      <footer class="popup-footer">
+        <a href="#" id="btn-open-options" class="open-options-btn">
+          Gerenciar canais →
+        </a>
+      </footer>
+    </div>
+  </body>
+</html>
