@@ -78,6 +78,11 @@ export async function isVideoSaved(videoId: string): Promise<boolean> {
   return videos.some((v) => v.id === videoId);
 }
 
+/** Alias genérico que funciona tanto para vídeos quanto para playlists */
+export async function isSaved(id: string): Promise<boolean> {
+  return isVideoSaved(id);
+}
+
 export function onSavedVideosChanged(
   callback: (videos: SavedVideo[]) => void
 ): void {

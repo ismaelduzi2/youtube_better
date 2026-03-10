@@ -2,6 +2,7 @@ import { addSavedVideo, removeSavedVideo, isVideoSaved } from "@shared/storage";
 import type { ExtensionSettings, SavedVideo } from "@shared/types";
 
 const SAVE_BTN_ID = "ytb-save-btn";
+const LOOP_BTN_ID = "ytb-loop-btn";
 
 export function applyWatchPageModifications(settings: ExtensionSettings): void {
   if (settings.disableAutoplay) {
@@ -27,37 +28,50 @@ function scheduleButtonInjection(): void {
 }
 
 async function injectSaveButton(): Promise<boolean> {
-  // Remove botão de página anterior
   document.getElementById(SAVE_BTN_ID)?.remove();
+  document.getElementById(LOOP_BTN_ID)?.remove();
 
   const actionsContainer = await waitForActions(3000);
   if (!actionsContainer) return false;
 
-  // Garante que ainda estamos numa watch page
   if (!window.location.pathname.startsWith("/watch")) return false;
 
-  const btn = createSaveButton();
-  actionsContainer.prepend(btn);
+  // ── Botão salvar ──
+  const saveBtn = createSaveButton();
+  actionsContainer.prepend(saveBtn);
 
   const videoId = getVideoId();
   if (videoId) {
-    isVideoSaved(videoId).then((saved) => updateButtonState(btn, saved));
+    isVideoSaved(videoId).then((saved) => updateSaveButtonState(saveBtn, saved));
   }
 
-  btn.addEventListener("click", async () => {
+  saveBtn.addEventListener("click", async () => {
     const id = getVideoId();
     if (!id) return;
-
     const saved = await isVideoSaved(id);
     if (saved) {
       await removeSavedVideo(id);
-      updateButtonState(btn, false);
+      updateSaveButtonState(saveBtn, false);
     } else {
       const video = extractVideoData(id);
       if (!video) return;
       await addSavedVideo(video);
-      updateButtonState(btn, true);
+      updateSaveButtonState(saveBtn, true);
     }
+  });
+
+  // ── Botão loop ──
+  const loopBtn = createLoopButton();
+  saveBtn.insertAdjacentElement("afterend", loopBtn);
+
+  const video = getVideoElement();
+  if (video) updateLoopButtonState(loopBtn, video.loop);
+
+  loopBtn.addEventListener("click", () => {
+    const v = getVideoElement();
+    if (!v) return;
+    v.loop = !v.loop;
+    updateLoopButtonState(loopBtn, v.loop);
   });
 
   return true;
@@ -65,7 +79,10 @@ async function injectSaveButton(): Promise<boolean> {
 
 export function removeSaveButton(): void {
   document.getElementById(SAVE_BTN_ID)?.remove();
+  document.getElementById(LOOP_BTN_ID)?.remove();
 }
+
+// ── Save button ───────────────────────────────────────────────
 
 function createSaveButton(): HTMLButtonElement {
   const btn = document.createElement("button");
@@ -73,11 +90,11 @@ function createSaveButton(): HTMLButtonElement {
   btn.type = "button";
   btn.className = "ytb-save-btn";
   btn.setAttribute("aria-label", "Salvar vídeo na minha lista");
-  updateButtonState(btn, false);
+  updateSaveButtonState(btn, false);
   return btn;
 }
 
-function updateButtonState(btn: HTMLButtonElement, saved: boolean): void {
+function updateSaveButtonState(btn: HTMLButtonElement, saved: boolean): void {
   if (saved) {
     btn.classList.add("ytb-save-btn--saved");
     btn.innerHTML = `
@@ -89,6 +106,39 @@ function updateButtonState(btn: HTMLButtonElement, saved: boolean): void {
     btn.innerHTML = `
       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
       Salvar vídeo
+    `;
+  }
+}
+
+// ── Loop button ───────────────────────────────────────────────
+
+function createLoopButton(): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.id = LOOP_BTN_ID;
+  btn.type = "button";
+  btn.className = "ytb-save-btn ytb-loop-btn";
+  btn.setAttribute("aria-label", "Repetir vídeo");
+  updateLoopButtonState(btn, false);
+  return btn;
+}
+
+function updateLoopButtonState(btn: HTMLButtonElement, looping: boolean): void {
+  btn.setAttribute("aria-pressed", String(looping));
+  if (looping) {
+    btn.classList.add("ytb-save-btn--saved");
+    btn.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+      </svg>
+      Loop ativo
+    `;
+  } else {
+    btn.classList.remove("ytb-save-btn--saved");
+    btn.innerHTML = `
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.6">
+        <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+      </svg>
+      Loop
     `;
   }
 }
@@ -124,6 +174,10 @@ function extractVideoData(videoId: string): SavedVideo | null {
     url: `https://www.youtube.com/watch?v=${videoId}`,
     addedAt: Date.now(),
   };
+}
+
+function getVideoElement(): HTMLVideoElement | null {
+  return document.querySelector<HTMLVideoElement>("video.html5-main-video, video");
 }
 
 // ── Autoplay ─────────────────────────────────────────────────

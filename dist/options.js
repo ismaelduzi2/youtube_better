@@ -49,6 +49,8 @@ function buildVideoItem(video) {
   const meta = document.createElement("div");
   meta.className = "video-item-meta";
   const parts = [];
+  if (video.type === "playlist") parts.push("Playlist");
+  if (video.videoCount != null) parts.push(`${video.videoCount} vídeos`);
   if (video.channelName) parts.push(video.channelName);
   parts.push(formatDate(video.addedAt));
   meta.textContent = parts.join(" · ");
@@ -74,30 +76,44 @@ function initAddVideo() {
   async function handleAdd() {
     const value = input.value.trim();
     if (!value) return;
-    const videoId = extractVideoIdFromUrl(value);
-    if (!videoId) {
-      setStatus(status, "error", "URL inválida. Use o formato https://www.youtube.com/watch?v=...");
+    const parsed = parseYoutubeUrl(value);
+    if (!parsed) {
+      setStatus(status, "error", "URL inválida. Use o formato https://www.youtube.com/watch?v=... ou /playlist?list=...");
       return;
     }
-    const existing = (await getSavedVideos()).find((v) => v.id === videoId);
+    const existing = (await getSavedVideos()).find((v) => v.id === parsed.id);
     if (existing) {
-      setStatus(status, "error", "Este vídeo já está na sua lista.");
+      setStatus(status, "error", `Este ${parsed.kind === "playlist" ? "playlist" : "vídeo"} já está na sua lista.`);
       return;
     }
     btn.disabled = true;
-    setStatus(status, "success", "Adicionando...");
-    const video = {
-      id: videoId,
-      title: `Vídeo ${videoId}`,
-      channelName: "",
-      thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`,
-      url: `https://www.youtube.com/watch?v=${videoId}`,
-      addedAt: Date.now()
-    };
-    await addSavedVideo(video);
+    let item;
+    if (parsed.kind === "playlist") {
+      item = {
+        id: parsed.id,
+        type: "playlist",
+        title: `Playlist ${parsed.id}`,
+        channelName: "",
+        thumbnailUrl: "",
+        url: `https://www.youtube.com/playlist?list=${parsed.id}`,
+        addedAt: Date.now()
+      };
+      setStatus(status, "success", "Playlist adicionada! O título será exibido quando você abrí-la pelo YouTube.");
+    } else {
+      item = {
+        id: parsed.id,
+        type: "video",
+        title: `Vídeo ${parsed.id}`,
+        channelName: "",
+        thumbnailUrl: `https://i.ytimg.com/vi/${parsed.id}/mqdefault.jpg`,
+        url: `https://www.youtube.com/watch?v=${parsed.id}`,
+        addedAt: Date.now()
+      };
+      setStatus(status, "success", "Vídeo adicionado! O título será exibido quando você abrí-lo pelo YouTube.");
+    }
+    await addSavedVideo(item);
     await renderVideos();
     input.value = "";
-    setStatus(status, "success", "Vídeo adicionado! O título será exibido quando você abrí-lo pelo YouTube.");
     setTimeout(() => status.classList.add("hidden"), 4e3);
     btn.disabled = false;
   }
@@ -106,22 +122,28 @@ function initAddVideo() {
     if (e.key === "Enter") handleAdd();
   });
 }
-function extractVideoIdFromUrl(url) {
+function parseYoutubeUrl(url) {
   try {
     const u = new URL(url.startsWith("http") ? url : `https://${url}`);
     if (u.hostname.includes("youtube.com")) {
+      if (u.pathname === "/playlist") {
+        const list = u.searchParams.get("list");
+        if (list) return { kind: "playlist", id: list };
+      }
       const v = u.searchParams.get("v");
-      if (v) return v;
+      if (v) return { kind: "video", id: v };
       const shorts = u.pathname.match(/^\/shorts\/([\w-]+)/);
-      if (shorts) return shorts[1];
+      if (shorts) return { kind: "video", id: shorts[1] };
     }
     if (u.hostname === "youtu.be") {
       const id = u.pathname.slice(1).split("?")[0];
-      if (id) return id;
+      if (id) return { kind: "video", id };
     }
   } catch {
-    const match = url.match(/(?:v=|youtu\.be\/)([\w-]{11})/);
-    if (match) return match[1];
+    const listMatch = url.match(/[?&]list=([\w-]+)/);
+    if (listMatch && !url.includes("v=")) return { kind: "playlist", id: listMatch[1] };
+    const vMatch = url.match(/(?:v=|youtu\.be\/)([\w-]{11})/);
+    if (vMatch) return { kind: "video", id: vMatch[1] };
   }
   return null;
 }

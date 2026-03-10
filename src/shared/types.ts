@@ -1,10 +1,14 @@
+export type SavedItemType = "video" | "playlist";
+
 export interface SavedVideo {
   id: string;
+  type?: SavedItemType; // undefined = "video" (retrocompatível)
   title: string;
   channelName: string;
   thumbnailUrl: string;
   url: string;
   addedAt: number;
+  videoCount?: number; // somente para playlists
 }
 
 export interface ExtensionSettings {

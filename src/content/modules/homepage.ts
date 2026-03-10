@@ -68,7 +68,7 @@ function renderDashboard(dashboard: HTMLElement, videos: SavedVideo[]): void {
         <path d="M10 10l5-3-5-3v6z" fill="currentColor" stroke="none"/>
       </svg>
       <p>Sua lista está vazia.</p>
-      <p class="ytb-empty-hint">Abra um vídeo e clique em <strong>+ Salvar vídeo</strong> para adicioná-lo aqui.</p>
+      <p class="ytb-empty-hint">Abra um vídeo ou playlist e clique em <strong>+ Salvar</strong> para adicioná-lo aqui.</p>
     `;
     dashboard.appendChild(empty);
     return;
@@ -93,6 +93,8 @@ function buildVideoCard(video: SavedVideo, _grid: HTMLElement): HTMLElement {
   link.href = video.url;
   link.target = "_self";
 
+  const isPlaylist = video.type === "playlist";
+
   const thumb = document.createElement("div");
   thumb.className = "ytb-video-card-thumb";
 
@@ -103,6 +105,18 @@ function buildVideoCard(video: SavedVideo, _grid: HTMLElement): HTMLElement {
   img.className = "ytb-video-card-img";
   thumb.appendChild(img);
 
+  if (isPlaylist) {
+    const badge = document.createElement("div");
+    badge.className = "ytb-playlist-badge";
+    badge.innerHTML = `
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 6h15v2H3V6zm0 4h15v2H3v-2zm0 4h10v2H3v-2zm14 0v6l5-3-5-3z"/>
+      </svg>
+      ${video.videoCount != null ? `${video.videoCount} vídeos` : "Playlist"}
+    `;
+    thumb.appendChild(badge);
+  }
+
   const info = document.createElement("div");
   info.className = "ytb-video-card-info";
 
@@ -110,11 +124,14 @@ function buildVideoCard(video: SavedVideo, _grid: HTMLElement): HTMLElement {
   title.className = "ytb-video-card-title";
   title.textContent = video.title;
 
+  const metaParts: string[] = [];
+  if (isPlaylist) metaParts.push("Playlist");
+  if (video.channelName) metaParts.push(video.channelName);
+  metaParts.push(formatDate(video.addedAt));
+
   const meta = document.createElement("div");
   meta.className = "ytb-video-card-meta";
-  meta.textContent = video.channelName
-    ? `${video.channelName} · ${formatDate(video.addedAt)}`
-    : formatDate(video.addedAt);
+  meta.textContent = metaParts.join(" · ");
 
   info.appendChild(title);
   info.appendChild(meta);

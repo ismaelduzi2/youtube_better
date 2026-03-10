@@ -3,6 +3,13 @@ import type { ExtensionSettings } from "@shared/types";
 import { applyWatchPageModifications, removeSaveButton } from "./modules/watch";
 import { redirectShortsToWatch, isShortsPage } from "./modules/shorts-blocker";
 import { injectDashboard, removeDashboard, isHomePage } from "./modules/homepage";
+import {
+  isPlaylistPage,
+  schedulePlaylistButtonInjection,
+  removePlaylistButton,
+  removeWatchPlaylistButton,
+  injectWatchPlaylistButton,
+} from "./modules/playlist";
 
 let currentSettings: ExtensionSettings | null = null;
 
@@ -41,6 +48,8 @@ async function applyPageLogic(settings: ExtensionSettings): Promise<void> {
 
   if (isHomePage()) {
     removeSaveButton();
+    removePlaylistButton();
+    removeWatchPlaylistButton();
     if (settings.showDashboard) {
       await injectDashboard();
     } else {
@@ -49,28 +58,38 @@ async function applyPageLogic(settings: ExtensionSettings): Promise<void> {
     return;
   }
 
+  if (isPlaylistPage()) {
+    removeSaveButton();
+    removeWatchPlaylistButton();
+    removeDashboard();
+    schedulePlaylistButtonInjection();
+    return;
+  }
+
   if (path.startsWith("/watch")) {
+    removePlaylistButton();
     removeDashboard();
     applyWatchPageModifications(settings);
+    // Injeta botão de playlist se o vídeo faz parte de uma playlist
+    injectWatchPlaylistButton();
     return;
   }
 
   removeSaveButton();
+  removePlaylistButton();
+  removeWatchPlaylistButton();
   removeDashboard();
 }
 
 function listenForNavigation(): void {
-  // Dispara em toda navegação SPA do YouTube
   document.addEventListener("yt-navigate-finish", () => {
     if (currentSettings) {
       applyPageLogic(currentSettings);
     }
   });
 
-  // Dispara quando os dados da página foram renderizados (mais confiável para watch page)
   document.addEventListener("yt-page-data-updated", () => {
     if (!currentSettings) return;
-
     const path = window.location.pathname;
 
     if (isHomePage() && currentSettings.showDashboard) {
@@ -80,9 +99,17 @@ function listenForNavigation(): void {
     }
 
     if (path.startsWith("/watch")) {
-      // Re-injeta o botão se sumiu (YouTube re-renderizou o DOM)
       if (!document.getElementById("ytb-save-btn")) {
         applyWatchPageModifications(currentSettings);
+      }
+      if (!document.getElementById("ytb-save-playlist-watch-btn")) {
+        injectWatchPlaylistButton();
+      }
+    }
+
+    if (isPlaylistPage()) {
+      if (!document.getElementById("ytb-save-playlist-btn")) {
+        schedulePlaylistButtonInjection();
       }
     }
   });
