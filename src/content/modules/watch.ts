@@ -1,85 +1,128 @@
 import { addSavedVideo, removeSavedVideo, isVideoSaved } from "@shared/storage";
 import type { ExtensionSettings, SavedVideo } from "@shared/types";
 
+const WRAPPER_ID = "ytb-watch-actions";
 const SAVE_BTN_ID = "ytb-save-btn";
 const LOOP_BTN_ID = "ytb-loop-btn";
+
+// Seletores da barra de ações, do mais específico ao mais genérico.
+// O YouTube muda a estrutura entre versões, por isso testamos vários.
+const ACTIONS_SELECTORS = [
+  "ytd-watch-metadata #actions",
+  "#above-the-fold #actions",
+  "#actions.ytd-watch-metadata",
+  "#top-level-buttons-computed",
+  "ytd-watch-metadata",
+];
+
+let watchObserver: MutationObserver | null = null;
+let frameScheduled = false;
+let injecting = false;
 
 export function applyWatchPageModifications(settings: ExtensionSettings): void {
   if (settings.disableAutoplay) {
     disableAutoplay();
   }
-  // Aguarda o yt-page-data-updated para garantir que o DOM do vídeo está pronto
-  scheduleButtonInjection();
-}
-
-// ── Botão de salvar vídeo ────────────────────────────────────
-
-function scheduleButtonInjection(): void {
-  // Tenta imediatamente; se falhar, tenta após yt-page-data-updated
-  injectSaveButton().then((ok) => {
-    if (!ok) {
-      const handler = () => {
-        injectSaveButton();
-        document.removeEventListener("yt-page-data-updated", handler);
-      };
-      document.addEventListener("yt-page-data-updated", handler);
-    }
-  });
-}
-
-async function injectSaveButton(): Promise<boolean> {
-  document.getElementById(SAVE_BTN_ID)?.remove();
-  document.getElementById(LOOP_BTN_ID)?.remove();
-
-  const actionsContainer = await waitForActions(3000);
-  if (!actionsContainer) return false;
-
-  if (!window.location.pathname.startsWith("/watch")) return false;
-
-  // ── Botão salvar ──
-  const saveBtn = createSaveButton();
-  actionsContainer.prepend(saveBtn);
-
-  const videoId = getVideoId();
-  if (videoId) {
-    isVideoSaved(videoId).then((saved) => updateSaveButtonState(saveBtn, saved));
-  }
-
-  saveBtn.addEventListener("click", async () => {
-    const id = getVideoId();
-    if (!id) return;
-    const saved = await isVideoSaved(id);
-    if (saved) {
-      await removeSavedVideo(id);
-      updateSaveButtonState(saveBtn, false);
-    } else {
-      const video = extractVideoData(id);
-      if (!video) return;
-      await addSavedVideo(video);
-      updateSaveButtonState(saveBtn, true);
-    }
-  });
-
-  // ── Botão loop ──
-  const loopBtn = createLoopButton();
-  saveBtn.insertAdjacentElement("afterend", loopBtn);
-
-  const video = getVideoElement();
-  if (video) updateLoopButtonState(loopBtn, video.loop);
-
-  loopBtn.addEventListener("click", () => {
-    const v = getVideoElement();
-    if (!v) return;
-    v.loop = !v.loop;
-    updateLoopButtonState(loopBtn, v.loop);
-  });
-
-  return true;
+  startWatchObserver();
+  ensureWatchButtons();
 }
 
 export function removeSaveButton(): void {
-  document.getElementById(SAVE_BTN_ID)?.remove();
-  document.getElementById(LOOP_BTN_ID)?.remove();
+  stopWatchObserver();
+  document.getElementById(WRAPPER_ID)?.remove();
+}
+
+// ── Injeção resiliente ────────────────────────────────────────
+// O YouTube re-renderiza partes da página sem disparar eventos confiáveis.
+// Um MutationObserver garante que os botões sejam recolocados sempre que
+// sumirem da barra de ações enquanto o usuário estiver numa watch page.
+
+function startWatchObserver(): void {
+  if (watchObserver) return;
+  watchObserver = new MutationObserver(() => {
+    if (frameScheduled) return;
+    frameScheduled = true;
+    requestAnimationFrame(() => {
+      frameScheduled = false;
+      ensureWatchButtons();
+    });
+  });
+  watchObserver.observe(document.body, { childList: true, subtree: true });
+}
+
+function stopWatchObserver(): void {
+  watchObserver?.disconnect();
+  watchObserver = null;
+}
+
+function findActionsContainer(): Element | null {
+  for (const sel of ACTIONS_SELECTORS) {
+    const el = document.querySelector(sel);
+    if (el) return el;
+  }
+  return null;
+}
+
+function ensureWatchButtons(): void {
+  if (!window.location.pathname.startsWith("/watch")) return;
+  if (injecting) return;
+
+  const container = findActionsContainer();
+  if (!container) return;
+
+  const existing = document.getElementById(WRAPPER_ID);
+  if (existing && container.contains(existing)) return;
+
+  existing?.remove();
+  injectButtons(container);
+}
+
+function injectButtons(container: Element): void {
+  injecting = true;
+  try {
+    const wrapper = document.createElement("div");
+    wrapper.id = WRAPPER_ID;
+    wrapper.style.cssText = "display:inline-flex;align-items:center;gap:8px;flex-shrink:0;";
+
+    const saveBtn = createSaveButton();
+    const loopBtn = createLoopButton();
+    wrapper.append(saveBtn, loopBtn);
+    container.prepend(wrapper);
+
+    // ── Salvar ──
+    const videoId = getVideoId();
+    if (videoId) {
+      isVideoSaved(videoId).then((saved) => updateSaveButtonState(saveBtn, saved));
+    }
+
+    saveBtn.addEventListener("click", async () => {
+      const id = getVideoId();
+      if (!id) return;
+      const saved = await isVideoSaved(id);
+      if (saved) {
+        await removeSavedVideo(id);
+        updateSaveButtonState(saveBtn, false);
+      } else {
+        const video = extractVideoData(id);
+        if (!video) return;
+        await addSavedVideo(video);
+        updateSaveButtonState(saveBtn, true);
+      }
+    });
+
+    // ── Loop ──
+    const video = getVideoElement();
+    if (video) updateLoopButtonState(loopBtn, video.loop);
+
+    loopBtn.addEventListener("click", () => {
+      const v = getVideoElement();
+      if (!v) return;
+      v.loop = !v.loop;
+      updateLoopButtonState(loopBtn, v.loop);
+    });
+  } finally {
+    injecting = false;
+  }
 }
 
 // ── Save button ───────────────────────────────────────────────
@@ -143,6 +186,8 @@ function updateLoopButtonState(btn: HTMLButtonElement, looping: boolean): void {
   }
 }
 
+// ── Dados ─────────────────────────────────────────────────────
+
 function getVideoId(): string | null {
   const params = new URLSearchParams(window.location.search);
   return params.get("v");
@@ -201,50 +246,4 @@ function disableAutoplay(): void {
     observer.observe(player, { childList: true, subtree: false });
     setTimeout(() => observer.disconnect(), 5000);
   }
-}
-
-// ── Helpers ───────────────────────────────────────────────────
-
-/**
- * Procura a barra de ações (#actions) dentro da área de metadata do vídeo.
- * O YouTube muda a estrutura entre versões, por isso testamos vários seletores.
- */
-function waitForActions(timeout = 4000): Promise<Element | null> {
-  const SELECTORS = [
-    "ytd-watch-metadata #actions",
-    "#above-the-fold #actions",
-    "ytd-watch-flexy #actions.ytd-watch-metadata",
-    "#actions.ytd-watch-metadata",
-    // Fallback: barra de botões (like/dislike) como container
-    "#top-level-buttons-computed",
-    "ytd-watch-metadata",
-  ];
-
-  return new Promise((resolve) => {
-    for (const sel of SELECTORS) {
-      const el = document.querySelector(sel);
-      if (el) return resolve(el);
-    }
-
-    const observer = new MutationObserver(() => {
-      for (const sel of SELECTORS) {
-        const el = document.querySelector(sel);
-        if (el) {
-          observer.disconnect();
-          return resolve(el);
-        }
-      }
-    });
-
-    observer.observe(document.body, { childList: true, subtree: true });
-
-    setTimeout(() => {
-      observer.disconnect();
-      for (const sel of SELECTORS) {
-        const el = document.querySelector(sel);
-        if (el) return resolve(el);
-      }
-      resolve(null);
-    }, timeout);
-  });
 }

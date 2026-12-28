@@ -63,68 +63,103 @@
       }
     });
   }
+  const WRAPPER_ID = "ytb-watch-actions";
   const SAVE_BTN_ID = "ytb-save-btn";
   const LOOP_BTN_ID = "ytb-loop-btn";
+  const ACTIONS_SELECTORS = [
+    "ytd-watch-metadata #actions",
+    "#above-the-fold #actions",
+    "#actions.ytd-watch-metadata",
+    "#top-level-buttons-computed",
+    "ytd-watch-metadata"
+  ];
+  let watchObserver = null;
+  let frameScheduled = false;
+  let injecting = false;
   function applyWatchPageModifications(settings) {
     if (settings.disableAutoplay) {
       disableAutoplay();
     }
-    scheduleButtonInjection();
-  }
-  function scheduleButtonInjection() {
-    injectSaveButton().then((ok) => {
-      if (!ok) {
-        const handler = () => {
-          injectSaveButton();
-          document.removeEventListener("yt-page-data-updated", handler);
-        };
-        document.addEventListener("yt-page-data-updated", handler);
-      }
-    });
-  }
-  async function injectSaveButton() {
-    var _a, _b;
-    (_a = document.getElementById(SAVE_BTN_ID)) == null ? void 0 : _a.remove();
-    (_b = document.getElementById(LOOP_BTN_ID)) == null ? void 0 : _b.remove();
-    const actionsContainer = await waitForActions(3e3);
-    if (!actionsContainer) return false;
-    if (!window.location.pathname.startsWith("/watch")) return false;
-    const saveBtn = createSaveButton();
-    actionsContainer.prepend(saveBtn);
-    const videoId = getVideoId();
-    if (videoId) {
-      isVideoSaved(videoId).then((saved) => updateSaveButtonState(saveBtn, saved));
-    }
-    saveBtn.addEventListener("click", async () => {
-      const id = getVideoId();
-      if (!id) return;
-      const saved = await isVideoSaved(id);
-      if (saved) {
-        await removeSavedVideo(id);
-        updateSaveButtonState(saveBtn, false);
-      } else {
-        const video2 = extractVideoData(id);
-        if (!video2) return;
-        await addSavedVideo(video2);
-        updateSaveButtonState(saveBtn, true);
-      }
-    });
-    const loopBtn = createLoopButton();
-    saveBtn.insertAdjacentElement("afterend", loopBtn);
-    const video = getVideoElement();
-    if (video) updateLoopButtonState(loopBtn, video.loop);
-    loopBtn.addEventListener("click", () => {
-      const v = getVideoElement();
-      if (!v) return;
-      v.loop = !v.loop;
-      updateLoopButtonState(loopBtn, v.loop);
-    });
-    return true;
+    startWatchObserver();
+    ensureWatchButtons();
   }
   function removeSaveButton() {
-    var _a, _b;
-    (_a = document.getElementById(SAVE_BTN_ID)) == null ? void 0 : _a.remove();
-    (_b = document.getElementById(LOOP_BTN_ID)) == null ? void 0 : _b.remove();
+    var _a;
+    stopWatchObserver();
+    (_a = document.getElementById(WRAPPER_ID)) == null ? void 0 : _a.remove();
+  }
+  function startWatchObserver() {
+    if (watchObserver) return;
+    watchObserver = new MutationObserver(() => {
+      if (frameScheduled) return;
+      frameScheduled = true;
+      requestAnimationFrame(() => {
+        frameScheduled = false;
+        ensureWatchButtons();
+      });
+    });
+    watchObserver.observe(document.body, { childList: true, subtree: true });
+  }
+  function stopWatchObserver() {
+    watchObserver == null ? void 0 : watchObserver.disconnect();
+    watchObserver = null;
+  }
+  function findActionsContainer() {
+    for (const sel of ACTIONS_SELECTORS) {
+      const el = document.querySelector(sel);
+      if (el) return el;
+    }
+    return null;
+  }
+  function ensureWatchButtons() {
+    if (!window.location.pathname.startsWith("/watch")) return;
+    if (injecting) return;
+    const container = findActionsContainer();
+    if (!container) return;
+    const existing = document.getElementById(WRAPPER_ID);
+    if (existing && container.contains(existing)) return;
+    existing == null ? void 0 : existing.remove();
+    injectButtons(container);
+  }
+  function injectButtons(container) {
+    injecting = true;
+    try {
+      const wrapper = document.createElement("div");
+      wrapper.id = WRAPPER_ID;
+      wrapper.style.cssText = "display:inline-flex;align-items:center;gap:8px;flex-shrink:0;";
+      const saveBtn = createSaveButton();
+      const loopBtn = createLoopButton();
+      wrapper.append(saveBtn, loopBtn);
+      container.prepend(wrapper);
+      const videoId = getVideoId();
+      if (videoId) {
+        isVideoSaved(videoId).then((saved) => updateSaveButtonState(saveBtn, saved));
+      }
+      saveBtn.addEventListener("click", async () => {
+        const id = getVideoId();
+        if (!id) return;
+        const saved = await isVideoSaved(id);
+        if (saved) {
+          await removeSavedVideo(id);
+          updateSaveButtonState(saveBtn, false);
+        } else {
+          const video2 = extractVideoData(id);
+          if (!video2) return;
+          await addSavedVideo(video2);
+          updateSaveButtonState(saveBtn, true);
+        }
+      });
+      const video = getVideoElement();
+      if (video) updateLoopButtonState(loopBtn, video.loop);
+      loopBtn.addEventListener("click", () => {
+        const v = getVideoElement();
+        if (!v) return;
+        v.loop = !v.loop;
+        updateLoopButtonState(loopBtn, v.loop);
+      });
+    } finally {
+      injecting = false;
+    }
   }
   function createSaveButton() {
     const btn = document.createElement("button");
@@ -218,41 +253,6 @@
       observer.observe(player, { childList: true, subtree: false });
       setTimeout(() => observer.disconnect(), 5e3);
     }
-  }
-  function waitForActions(timeout = 4e3) {
-    const SELECTORS = [
-      "ytd-watch-metadata #actions",
-      "#above-the-fold #actions",
-      "ytd-watch-flexy #actions.ytd-watch-metadata",
-      "#actions.ytd-watch-metadata",
-      // Fallback: barra de botões (like/dislike) como container
-      "#top-level-buttons-computed",
-      "ytd-watch-metadata"
-    ];
-    return new Promise((resolve) => {
-      for (const sel of SELECTORS) {
-        const el = document.querySelector(sel);
-        if (el) return resolve(el);
-      }
-      const observer = new MutationObserver(() => {
-        for (const sel of SELECTORS) {
-          const el = document.querySelector(sel);
-          if (el) {
-            observer.disconnect();
-            return resolve(el);
-          }
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-      setTimeout(() => {
-        observer.disconnect();
-        for (const sel of SELECTORS) {
-          const el = document.querySelector(sel);
-          if (el) return resolve(el);
-        }
-        resolve(null);
-      }, timeout);
-    });
   }
   function isShortsPage() {
     return window.location.pathname.startsWith("/shorts");
